@@ -68,6 +68,16 @@ jobs:
           test -n "$FIXTURE"
           docker exec "$FIXTURE" clickhouse-client --query 'CREATE DATABASE lg_ci_recovery'
           CLICKHOUSE_RECOVERY_PHASE=write go test -race -count=1 -tags integration -run '^TestCrashRecovery$' .
+          docker exec "$FIXTURE" clickhouse-client --query 'CREATE DATABASE lg_ci_capacity'
+          docker exec "$FIXTURE" clickhouse-client --query "SELECT version(),name,value FROM system.settings WHERE name IN ('max_threads','use_query_cache','max_block_size','async_insert','max_memory_usage')"
+          go test -c -tags integration -o "$RUNNER_TEMP/capacity.test" .
+          measure_capacity() {
+            docker exec "$FIXTURE" cat /sys/fs/cgroup/cpu.stat /sys/fs/cgroup/memory.peak
+            CLICKHOUSE_URL=clickhouse://127.0.0.1:19000/lg_ci_capacity CLICKHOUSE_CAPACITY_PHASE="$1" \
+              /usr/bin/time -v "$RUNNER_TEMP/capacity.test" -test.v -test.run '^TestAnalyticsCapacity$' -test.timeout 4m
+            docker exec "$FIXTURE" cat /sys/fs/cgroup/cpu.stat /sys/fs/cgroup/memory.peak
+          }
+          measure_capacity ingest
           docker kill --signal KILL "$FIXTURE"
           docker start "$FIXTURE"
           for attempt in {1..60}; do
@@ -75,4 +85,5 @@ jobs:
             sleep 1
           done
           docker exec "$FIXTURE" clickhouse-client --query 'SELECT 1'
+          measure_capacity report
           CLICKHOUSE_RECOVERY_PHASE=verify go test -race -count=1 -tags integration -run '^TestCrashRecovery$' .

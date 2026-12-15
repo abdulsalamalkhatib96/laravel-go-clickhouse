@@ -43,16 +43,27 @@ type Rows interface {
 }
 type rows struct {
 	driver.Rows
-	end    finish
-	closed bool
-	err    error
+	end     finish
+	closed  bool
+	scanErr error
+	err     error
+}
+
+// Preserve the first scan failure for diagnostics. A scan error is returned
+// directly to the caller and does not change the driver's Close contract.
+func (r *rows) Scan(dest ...any) error {
+	err := r.Rows.Scan(dest...)
+	if err != nil && r.scanErr == nil {
+		r.scanErr = err
+	}
+	return err
 }
 
 func (r *rows) Close() error {
 	if !r.closed {
 		r.closed = true
 		r.err = r.Rows.Close()
-		r.end(errors.Join(r.Err(), r.err), 0)
+		r.end(errors.Join(r.scanErr, r.Err(), r.err), 0)
 	}
 	return r.err
 }
