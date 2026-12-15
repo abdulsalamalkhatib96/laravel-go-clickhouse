@@ -121,3 +121,19 @@ func (p Pool) options() (*ch.Options, Pool, error) {
 	}
 	return o, p, nil
 }
+
+// ParseHTTPFixture accepts a test service URL with exactly one database
+// parameter. Production ParseURL retains its no-query-parameters contract.
+func ParseHTTPFixture(raw string) (Pool, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Path != "/" || u.RawPath != "" || strings.Contains(raw, "#") {
+		return Pool{}, ErrConfig
+	}
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil || len(q) != 1 || len(q["database"]) != 1 || !identifier.MatchString(q.Get("database")) {
+		return Pool{}, ErrConfig
+	}
+	u.Path = "/" + q.Get("database")
+	u.RawQuery = ""
+	return ParseURL(u.String(), "http")
+}

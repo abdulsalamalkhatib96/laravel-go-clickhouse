@@ -82,3 +82,19 @@ func TestLimits(t *testing.T) {
 		t.Fatal(l)
 	}
 }
+
+func TestFixtureEndpoint(t *testing.T) {
+	const base = "http://fixture:pass%2Bword@127.0.0.1:8123/"
+	p, e := ParseHTTPFixture(base + "?database=tc_demo")
+	if e != nil || p.Database != "tc_demo" || p.Protocol != "http" || p.Password != "pass+word" || p.Username != "fixture" {
+		t.Fatal("invalid fixture configuration")
+	}
+	for _, v := range []string{"?database=a&database=b", "?database=a&skip_verify=1", "?database=a#fragment", "?database=%2Fetc", "other?database=a", "?database="} {
+		if _, e := ParseHTTPFixture(base + v); e != ErrConfig {
+			t.Fatal(v)
+		}
+	}
+	if _, e := ParseURL(base+"?database=a", "http"); e != ErrConfig {
+		t.Fatal("production parser must remain strict")
+	}
+}

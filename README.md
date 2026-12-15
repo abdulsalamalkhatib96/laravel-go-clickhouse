@@ -64,3 +64,5 @@ The reporting table is application-owned. [Event ingestion and queries](examples
 - Commands require explicit registration. From requires a Laravel application context containing the manager. No automatic migrations, ORM, implicit transactions or default database changes.
 
 [Configuration](docs/configuration.md) · [Architecture](docs/architecture.md) · [Operations](docs/troubleshooting.md) · [Verification](CONTRIBUTING.md) · [Security](SECURITY.md) · [Test results](docs/verification.md) · [License status](LICENSE)
+
+For Testcontainers HTTP fixtures, call `ParseHTTPFixture(f.URL())` before `NewManager`. The fixture parser only accepts a root path and one database parameter. Production URLs still use `ParseURL`. Never log a fixture URL. Code is licensed under [MIT](LICENSE).
