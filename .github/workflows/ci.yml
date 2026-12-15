@@ -1,0 +1,59 @@
+name: ClickHouse
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l .)"
+      - run: go mod tidy -diff
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test -cover ./...
+      - run: go test -race ./...
+      - if: runner.os == 'Linux'
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...
+          go test -fuzz=FuzzParseURL -fuzztime=10s .
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8.12.129
+        env:
+          CLICKHOUSE_SKIP_USER_SETUP: "1"
+        ports:
+          - 127.0.0.1:19000:9000
+          - 127.0.0.1:18123:8123
+        options: >-
+          --health-cmd "clickhouse-client --query 'SELECT 1'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CLICKHOUSE_URL: clickhouse://127.0.0.1:19000/default
+      CLICKHOUSE_HTTP_URL: http://127.0.0.1:18123/default
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+      - run: go test -count=1 -race -tags integration ./...
+      - run: go run ./examples/basic
+      - run: go run ./examples/laravel clickhouse:ping
+      - run: go run ./examples/laravel clickhouse:migrate:status
+      - run: go run ./examples/laravel clickhouse:migrate
+      - run: go run ./examples/laravel clickhouse:migrate:status
