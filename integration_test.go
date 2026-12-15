@@ -194,3 +194,31 @@ func BenchmarkIngest(b *testing.B) {
 	}
 	b.ReportMetric(float64(5000*b.N)/b.Elapsed().Seconds(), "rows/s")
 }
+
+func TestStatementLimitsAtServer(t *testing.T) {
+	p := pool(t)
+	p.Limits = ch.Limits{ReadRows: 5000, Seconds: 20}
+	c := clickhousetest.Database(t, p)
+	for _, tc := range []struct {
+		limits        ch.Limits
+		rows, seconds uint64
+	}{
+		{ch.Limits{ReadRows: 50000, Seconds: 10}, 5000, 10},
+		{ch.Limits{ReadRows: 2500, Seconds: 40}, 2500, 20},
+		{ch.Limits{}, 5000, 20},
+	} {
+		ctx := ch.WithOptions(t.Context(), ch.Options{Limits: tc.limits})
+		r, e := c.Query(ctx, "SELECT toUInt64(getSetting('max_rows_to_read')),toUInt64(getSetting('max_execution_time'))")
+		must(t, e)
+		defer r.Close()
+		if !r.Next() {
+			t.Fatal("missing settings", r.Err())
+		}
+		var rows, seconds uint64
+		must(t, r.Scan(&rows, &seconds))
+		must(t, r.Close())
+		if rows != tc.rows || seconds != tc.seconds {
+			t.Fatal("unexpected limits", rows, seconds)
+		}
+	}
+}

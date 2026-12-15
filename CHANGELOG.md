@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v1.0.0
+
+- Stabilize the analytics core. Keep the Laravel Go integration experimental.
+- Count scan errors as failed operations for telemetry and cover per-query ceilings on the server.
+- Verify one million synthetic events and per-currency rankings across a process restart.
 
 - Added named native and HTTP pools, typed query limits, diagnostics, explicit scans and single-owner batches.
 - Added experimental Laravel Go services and commands, forward migration journal, bounded worker, analytics and outbox examples.

@@ -2,7 +2,7 @@
 
 Named analytical connections over the official ClickHouse Go driver. The core can be imported without Laravel. The experimental Laravel Go package adds service lookup and opt-in CLI commands.
 
-**Development snapshot.** No stable release. Pin a reviewed commit. Go 1.27.5 is the minimum. See [compatibility](COMPATIBILITY.md) for tested versions and limitations.
+**v1.0.0 analytics core.** The Laravel Go adapter remains experimental. See [release notes](docs/release-v1.0.0.md). Go 1.27.5 is the minimum. See [compatibility](COMPATIBILITY.md) for tested versions and limitations.
 
 ## Try it
 
@@ -27,12 +27,12 @@ After startup the first example prints `[42]`. Only run `go run ./examples/larav
 ## Use in your application
 
 ```sh
-go get github.com/abdulsalamalkhatib96/laravel-go-clickhouse@main
+go get github.com/abdulsalamalkhatib96/laravel-go-clickhouse@v1.0.0
 # Optional Laravel adapter
-go get github.com/abdulsalamalkhatib96/laravel-go-clickhouse/laravel@main
+go get github.com/abdulsalamalkhatib96/laravel-go-clickhouse/laravel@v1.0.0
 ```
 
-Commit go.mod and go.sum to retain the resolved pseudo-version. [Basic](examples/basic/main.go) demonstrates explicit scanning with strict column aliases. [Laravel](examples/laravel/main.go) registers a process-owned manager with laravel.New. In a handler or job using the adapter alias analytics:
+Commit go.mod and go.sum to retain the verified version. [Basic](examples/basic/main.go) demonstrates explicit scanning with strict column aliases. [Laravel](examples/laravel/main.go) registers a process-owned manager with laravel.New. In a handler or job using the adapter alias analytics:
 
 ```go
 c, err := analytics.From(ctx).Connection("reports")
