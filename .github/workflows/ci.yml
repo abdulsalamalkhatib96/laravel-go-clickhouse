@@ -57,3 +57,22 @@ jobs:
       - run: go run ./examples/laravel clickhouse:migrate:status
       - run: go run ./examples/laravel clickhouse:migrate
       - run: go run ./examples/laravel clickhouse:migrate:status
+      - name: Measure native ingestion on the disposable server
+        run: go test -tags integration -run '^$' -bench '^BenchmarkIngest$' -benchmem -benchtime=10x -count=3 .
+      - name: Check acknowledged writes and uncertain DDL across a process crash
+        env:
+          FIXTURE: ${{ job.services.clickhouse.id }}
+          CLICKHOUSE_URL: clickhouse://127.0.0.1:19000/lg_ci_recovery
+        run: |
+          set -euo pipefail
+          test -n "$FIXTURE"
+          docker exec "$FIXTURE" clickhouse-client --query 'CREATE DATABASE lg_ci_recovery'
+          CLICKHOUSE_RECOVERY_PHASE=write go test -race -count=1 -tags integration -run '^TestCrashRecovery$' .
+          docker kill --signal KILL "$FIXTURE"
+          docker start "$FIXTURE"
+          for attempt in {1..60}; do
+            if docker exec "$FIXTURE" clickhouse-client --query 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$FIXTURE" clickhouse-client --query 'SELECT 1'
+          CLICKHOUSE_RECOVERY_PHASE=verify go test -race -count=1 -tags integration -run '^TestCrashRecovery$' .
